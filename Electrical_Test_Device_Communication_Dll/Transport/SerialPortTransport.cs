@@ -100,6 +100,25 @@ namespace Electrical_Test_Device_Communication_Dll.Transport
             }
         }
 
+        public Task DiscardInputAsync(CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            try
+            {
+                if (_serialPort.IsOpen)
+                {
+                    _serialPort.DiscardInBuffer();
+                }
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                throw new DeviceCommunicationException("Giriş tamponu boşaltılırken hata oluştu.", ex);
+            }
+
+            return Task.CompletedTask;
+        }
+
         public async Task<int> ReadByteAsync(CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();

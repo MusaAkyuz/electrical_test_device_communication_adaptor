@@ -55,6 +55,12 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness.Infrastructure
             return response;
         }
 
+        public async Task DiscardInputAsync(CancellationToken ct = default)
+        {
+            await _inner.DiscardInputAsync(ct).ConfigureAwait(false);
+            _onTraffic(TrafficDirection.Info, "Giriş tamponu boşaltıldı.");
+        }
+
         public async Task<int> ReadByteAsync(CancellationToken ct = default)
         {
             var value = await _inner.ReadByteAsync(ct).ConfigureAwait(false);

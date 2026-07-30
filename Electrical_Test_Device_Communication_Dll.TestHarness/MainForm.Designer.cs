@@ -33,6 +33,7 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
         private TextBox _rawCommandText;
         private CheckBox _expectResponseCheck;
         private Button _sendRawButton;
+        private Button _discardInputButton;
         private CheckBox _confirmBeforeTestCheck;
 
         private GroupBox _resultsGroup;
@@ -275,10 +276,17 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
                 Size = new Size(268, 28)
             };
 
+            _discardInputButton = new Button
+            {
+                Text = "Giriş Tamponunu Boşalt",
+                Location = new Point(14, 328),
+                Size = new Size(268, 28)
+            };
+
             _confirmBeforeTestCheck = new CheckBox
             {
                 Text = "TEST öncesi onay iste",
-                Location = new Point(14, 330),
+                Location = new Point(14, 364),
                 AutoSize = true,
                 Checked = true
             };
@@ -295,6 +303,7 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             _commandPanel.Controls.Add(_rawCommandText);
             _commandPanel.Controls.Add(_expectResponseCheck);
             _commandPanel.Controls.Add(_sendRawButton);
+            _commandPanel.Controls.Add(_discardInputButton);
             _commandPanel.Controls.Add(_confirmBeforeTestCheck);
             _commandGroup.Controls.Add(_commandPanel);
 

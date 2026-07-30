@@ -133,6 +133,84 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
         }
 
         [Fact]
+        public async Task ReadAllResultsAsync_DiscardsInputBeforeQuerying()
+        {
+            var transport = new FakeTransport();
+            transport.EnqueueLine("TD? 4,0.0A,1;1");
+            var adapter = await CreateConnectedAdapterAsync(transport);
+
+            await adapter.ReadAllResultsAsync();
+
+            Assert.True(transport.DiscardInputCallCount >= 1);
+        }
+
+        /// <summary>
+        /// Önceki testin otomatik upload mesajı gibi tamponda bekleyen artık satır,
+        /// sorgu gönderilmeden önce atılmalı; aksi halde her sorgu bir öncekinin
+        /// yanıtını okur ve kayma kalıcı hale gelir.
+        /// </summary>
+        [Fact]
+        public async Task ReadAllResultsAsync_StaleBufferedLine_IsNotReturnedAsResponse()
+        {
+            var transport = new FakeTransport();
+            transport.EnqueueStaleLine("TD? 0,>40mA,2;2");            // eski, bitmiş testin sonucu
+            transport.EnqueueLine("TD? 4,0.0A,1;6,0.000W,1;1");        // güncel sorgunun yanıtı
+            var adapter = await CreateConnectedAdapterAsync(transport);
+
+            var result = await adapter.ReadAllResultsAsync();
+
+            Assert.Equal(GroupTestStatus.Pass, result.GroupStatus);
+            Assert.Equal(2, result.Steps.Count);
+            Assert.Equal(TestType.TouchCurrent, result.Steps[0].TestType);
+        }
+
+        /// <summary>
+        /// Tampon boşaltıldıktan SONRA gelen ilgisiz satır (echo, cihaz mesajı) önekten
+        /// ayırt edilip atlanmalı.
+        /// </summary>
+        [Fact]
+        public async Task ReadAllResultsAsync_SkipsLinesNotMatchingExpectedPrefix()
+        {
+            var transport = new FakeTransport();
+            transport.EnqueueLine("ENTER-TEST");                       // tüketilmemiş echo
+            transport.EnqueueLine("TD? 4,0.0A,1;1");
+            var adapter = await CreateConnectedAdapterAsync(transport);
+
+            var result = await adapter.ReadAllResultsAsync();
+
+            Assert.Equal(GroupTestStatus.Pass, result.GroupStatus);
+            Assert.Single(result.Steps);
+        }
+
+        [Fact]
+        public async Task ReadStepAsync_SkipsTdResponseAndReturnsRdResponse()
+        {
+            var transport = new FakeTransport();
+            transport.EnqueueLine("TD? 0,>40mA,2;2");                  // yanlış komutun yanıtı
+            transport.EnqueueLine("RD 1,0, 2,0.0s, 4.12kV, >40mA");
+            var adapter = await CreateConnectedAdapterAsync(transport);
+
+            var result = await adapter.ReadStepAsync(1);
+
+            Assert.Equal(TestType.Acw, result.TestType);
+            Assert.Equal(TestStatus.FailUpper, result.Status);
+        }
+
+        [Fact]
+        public async Task ReadAllResultsAsync_NoMatchingLineArrives_ThrowsDeviceCommunicationException()
+        {
+            var transport = new FakeTransport();
+            for (var i = 0; i < 8; i++)
+            {
+                transport.EnqueueLine("ENTER-TEST");
+            }
+
+            var adapter = await CreateConnectedAdapterAsync(transport);
+
+            await Assert.ThrowsAsync<DeviceCommunicationException>(() => adapter.ReadAllResultsAsync());
+        }
+
+        [Fact]
         public async Task GetStatusAsync_ReflectsConnectionAndRunningState()
         {
             var transport = new FakeTransport();

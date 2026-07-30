@@ -104,6 +104,9 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
                 }
             };
 
+            _discardInputButton.Click += async (s, e) => await RunAsync("Giriş tamponunu boşalt",
+                ct => _transport.DiscardInputAsync(ct));
+
             _clearLogButton.Click += (s, e) => _logBox.Clear();
             FormClosing += (s, e) => Cleanup();
         }

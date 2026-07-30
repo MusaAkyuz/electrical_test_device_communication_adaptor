@@ -131,6 +131,22 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
         }
 
         [Fact]
+        public async Task ReadStepAsync_DiscardsInputBeforeSendingCommand()
+        {
+            var transport = new FakeTransport();
+            transport.EnqueueStaleLine("99,IR,Pass,0.0,0,0,0");        // tamponda bekleyen artık yanıt
+            transport.EnqueueByte(Ack);
+            transport.EnqueueLine("01,ACW,Pass,1.24,1.000,0.900,1.0");
+            var adapter = await CreateConnectedAdapterAsync(transport);
+
+            var result = await adapter.ReadStepAsync(1);
+
+            Assert.True(transport.DiscardInputCallCount >= 1);
+            Assert.Equal(TestType.Acw, result.TestType);
+            Assert.Equal(1, result.Step);
+        }
+
+        [Fact]
         public async Task ReadStepAsync_NotConnected_ThrowsDeviceCommunicationException()
         {
             var adapter = new OmniaAdapter(new FakeTransport());

@@ -199,8 +199,20 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             return count;
         }
 
+        /// <summary>
+        /// Komutu gönderip ACK/NAK onayını bekler. Gönderim öncesi giriş tamponu
+        /// boşaltılır: seri port bayt akışı olduğu için okuma tampondaki en eski veriyi
+        /// döndürür, dolayısıyla birikmiş artık veri (zaman aşımına uğramış bir okumanın
+        /// geciken yanıtı, okunmamış ACK/NAK baytı) temizlenmezse handshake ve veri
+        /// okumaları kalıcı olarak komutların gerisinde kalır.
+        ///
+        /// Not: OMNIA yanıtları AN16'daki gibi komut echo'su içermediğinden (örn.
+        /// "01,ACW,Pass,1.24,...") yanıtı komutla önekten eşleştirmek mümkün değildir;
+        /// bu cihazda tek koruma tamponun temiz tutulmasıdır.
+        /// </summary>
         private async Task SendCommandWithHandshakeAsync(string command, CancellationToken ct)
         {
+            await _transport.DiscardInputAsync(ct).ConfigureAwait(false);
             await _transport.WriteAsync(command + "\n", ct).ConfigureAwait(false);
             await AwaitAckAsync(ct).ConfigureAwait(false);
         }

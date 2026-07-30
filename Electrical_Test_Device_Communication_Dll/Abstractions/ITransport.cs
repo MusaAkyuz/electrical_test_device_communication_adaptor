@@ -23,5 +23,14 @@ namespace Electrical_Test_Device_Communication_Dll.Abstractions
         /// tek bir ham baytı okur. Satır tabanlı ReadAsync bu amaç için uygun değildir.
         /// </summary>
         Task<int> ReadByteAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Okunmamış giriş verisini atar. Seri port bir bayt akışıdır; okuma her zaman
+        /// tampondaki EN ESKİ satırı döndürür. Bu yüzden yeni bir sorgu göndermeden önce
+        /// tampon boşaltılmazsa, birikmiş eski satırlar (önceki testin otomatik upload
+        /// mesajı, zaman aşımına uğramış bir okumanın geciken yanıtı, tüketilmemiş komut
+        /// echo'su) yüzünden yanıtlar kalıcı olarak komutların gerisinde kalır.
+        /// </summary>
+        Task DiscardInputAsync(CancellationToken ct = default);
     }
 }

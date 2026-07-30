@@ -28,6 +28,12 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
     /// </summary>
     public class AinuoAdapter : IDeviceAdapter
     {
+        /// <summary>
+        /// Bir yanıt beklenirken en fazla kaç ilgisiz/artık satırın atlanacağı. Sonsuz
+        /// döngüyü önler; bu sayı aşılırsa haberleşme hatası fırlatılır.
+        /// </summary>
+        private const int MaxStaleLinesSkipped = 5;
+
         private static readonly Regex NumericPrefixPattern = new Regex(@"^[><]?\s*(-?\d+(\.\d+)?)\s*(.*)$", RegexOptions.Compiled);
         private static readonly Regex EchoPrefixPattern = new Regex(@"^(TD\?|RD)\s*", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -143,14 +149,14 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
         public async Task<TestResultSet> ReadAllResultsAsync(CancellationToken ct = default)
         {
             EnsureConnected();
-            var raw = await SendCommandAndReadAsync("TD?", ct).ConfigureAwait(false);
+            var raw = await SendCommandAndReadAsync("TD?", "TD?", ct).ConfigureAwait(false);
             return ParseTdResponse(raw);
         }
 
         public async Task<TestResult> ReadStepAsync(int stepNumber, CancellationToken ct = default)
         {
             EnsureConnected();
-            var raw = await SendCommandAndReadAsync($"RD {stepNumber}?", ct).ConfigureAwait(false);
+            var raw = await SendCommandAndReadAsync($"RD {stepNumber}?", "RD", ct).ConfigureAwait(false);
             return ParseRdResponse(raw, stepNumber);
         }
 
@@ -169,19 +175,54 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
         /// </summary>
         private async Task SendControlCommandAsync(string command, CancellationToken ct)
         {
-            await _transport.WriteAsync(command + "\r\n", ct).ConfigureAwait(false);
-            var echo = await _transport.ReadAsync(ct).ConfigureAwait(false);
-
-            if (!string.Equals(echo?.Trim(), command, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new DeviceCommunicationException($"'{command}' komutu beklenen şekilde onaylanmadı.", echo);
-            }
+            await SendAndReadMatchingAsync(command, command, ct).ConfigureAwait(false);
         }
 
-        private async Task<string> SendCommandAndReadAsync(string command, CancellationToken ct)
+        private Task<string> SendCommandAndReadAsync(string command, string expectedPrefix, CancellationToken ct)
         {
+            return SendAndReadMatchingAsync(command, expectedPrefix, ct);
+        }
+
+        /// <summary>
+        /// Komutu gönderip yanıtını okur. Seri port bir bayt akışı olduğundan "yazdıktan
+        /// sonra okunan ilk satır" ile "gönderilen komutun yanıtı" aynı şey değildir;
+        /// bu yüzden iki koruma uygulanır:
+        ///
+        /// 1. Gönderim öncesi giriş tamponu boşaltılır. Aksi halde birikmiş eski satırlar
+        ///    (önceki testin otomatik upload mesajı — bkz. kılavuz 4.3.12, zaman aşımına
+        ///    uğramış bir okumanın geciken yanıtı, tüketilmemiş echo) yüzünden her sorgu
+        ///    bir öncekinin yanıtını okur ve kayma kalıcı hale gelir.
+        /// 2. AN16 yanıtları kendini tanıtır (TD? sorgusunun yanıtı "TD?" ile, RD n?
+        ///    sorgusunun yanıtı "RD" ile başlar). Beklenen öneke uymayan satırlar artık
+        ///    veri kabul edilip atlanır.
+        ///
+        /// Sınır: otomatik upload mesajı TD? yanıtıyla aynı biçimde olduğundan, tampon
+        /// boşaltıldıktan SONRA gelen bir upload mesajı önekten ayırt edilemez. Katı
+        /// istek/yanıt kullanımında cihazın otomatik upload ayarı kapatılmalıdır.
+        /// </summary>
+        private async Task<string> SendAndReadMatchingAsync(string command, string expectedPrefix, CancellationToken ct)
+        {
+            await _transport.DiscardInputAsync(ct).ConfigureAwait(false);
             await _transport.WriteAsync(command + "\r\n", ct).ConfigureAwait(false);
-            return await _transport.ReadAsync(ct).ConfigureAwait(false);
+
+            for (var attempt = 0; attempt <= MaxStaleLinesSkipped; attempt++)
+            {
+                var line = await _transport.ReadAsync(ct).ConfigureAwait(false);
+
+                if (line != null &&
+                    line.TrimStart().StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return line;
+                }
+
+                _logger.LogWarning(
+                    "'{Command}' komutunun yanıtı beklenirken '{Prefix}' ile başlamayan satır atlandı: {Line}",
+                    command, expectedPrefix, line);
+            }
+
+            throw new DeviceCommunicationException(
+                $"'{command}' komutunun yanıtı alınamadı: {MaxStaleLinesSkipped + 1} satır okundu, " +
+                $"hiçbiri '{expectedPrefix}' ile başlamıyor.");
         }
 
         private void EnsureConnected()
