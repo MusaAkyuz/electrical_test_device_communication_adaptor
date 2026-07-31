@@ -104,11 +104,11 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
 
             if (_transport == null)
             {
-                _transport = new SerialPortTransport(options);
+                _transport = TransportFactory.Create(options);
             }
 
             await _transport.OpenAsync(ct).ConfigureAwait(false);
-            _logger.LogDebug("OMNIA cihazına bağlanıldı: {PortName}", options.PortName);
+            _logger.LogDebug("OMNIA cihazına bağlanıldı ({Transport}).", options.GetType().Name);
         }
 
         public async Task DisconnectAsync(CancellationToken ct = default)

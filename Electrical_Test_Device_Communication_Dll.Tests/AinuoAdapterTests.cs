@@ -17,7 +17,7 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
         private static async Task<AinuoAdapter> CreateConnectedAdapterAsync(FakeTransport transport)
         {
             var adapter = new AinuoAdapter(transport);
-            await adapter.ConnectAsync(new DeviceConnectionOptions { PortName = "COM1" });
+            await adapter.ConnectAsync(new SerialConnectionOptions { PortName = "COM1" });
             return adapter;
         }
 

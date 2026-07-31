@@ -128,6 +128,15 @@ public class DeviceConnectionOptions
 }
 ```
 
+> **Güncelleme (feature/multi-transport):** Yukarıdaki tek sınıf tasarımı, RS232 +
+> Ethernet desteği eklenirken taşıma katmanına özel iki alt sınıfa bölündü:
+> `DeviceConnectionOptions` artık soyut taban (`Timeout`, `Handshake`); somut tipler
+> `SerialConnectionOptions` (`PortName`, `BaudRate`, `DataBits`, `Parity`, `StopBits`)
+> ve `TcpConnectionOptions` (`Host`, `Port` — varsayılan 10001, `ConnectTimeout`).
+> `Transport/TransportFactory.cs`, verilen options tipine göre `SerialPortTransport`
+> veya `TcpTransport` üretir; adaptörler (`AinuoAdapter`/`OmniaAdapter`) hangi taşıma
+> katmanının kullanıldığını bilmez. Detaylar için bkz. Bölüm 9'daki Ethernet notu.
+
 ### 3.4. Fabrika: `DeviceAdapterFactory`
 
 ```csharp
@@ -313,7 +322,18 @@ DeviceAdapter.Tests/                   (xUnit veya NUnit, multi-target: net472;n
   ölçeğinde gereksiz karmaşıklık olarak değerlendirildi, yapılmayacak.
 - RS485 çoklu cihaz adresleme senaryosu — şu an gerekmiyor, ileride ihtiyaç olursa
   `DeviceConnectionOptions`'a `Rs485Address` alanı eklenerek genişletilebilir.
-- GPIB/Ethernet arayüzleri — şu an sadece RS232 hedefleniyor. ama ileride eklenebilir.
+- GPIB arayüzü — henüz hedeflenmiyor, ama ileride `ITransport` implementasyonu olarak
+  eklenebilir.
+- ~~Ethernet arayüzü~~ — **eklendi** (`feature/multi-transport`). OMNIA/OMNIA II'de
+  Ethernet Card opsiyonu (Opsiyon 09) takılıysa desteklenir; kılavuz "The Ethernet
+  interface provides all of the function control of the standard RS-232 interface"
+  diyor, yani komut seti ve ACK/NAK handshake birebir aynı, sadece taşıma katmanı
+  (`TcpTransport`) değişiyor — adaptörde hiçbir değişiklik gerekmedi. Kaynak port
+  10001. **AN16'da ise LAN üzerinden komut protokolü kılavuzda tanımlı DEĞİL**
+  (haberleşme portu teknik özellik tablosunda "RS232, opsiyonel RS485/GPIB" olarak
+  geçer; arka paneldeki LAN konnektörünün kılavuzdaki tek belgelenmiş işlevi MES
+  entegrasyonudur). `TcpTransport` AN16 ile de kullanılabilir ama bu, kılavuzdan
+  doğrulanamayan bir varsayıma dayanır — sahada denenmeli.
 - Üçüncü bir marka (örn. Chroma, Kikusui) — mimari buna açık bırakıldı
   (yeni `IDeviceAdapter` implementasyonu eklemek yeterli), ancak şu an geliştirme
   kapsamında değil.

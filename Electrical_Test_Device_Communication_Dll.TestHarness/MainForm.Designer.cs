@@ -11,6 +11,11 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
 
         private GroupBox _connectionGroup;
         private ComboBox _brandCombo;
+        private ComboBox _transportCombo;
+        private Panel _serialPanel;
+        private Panel _ethernetPanel;
+        private TextBox _hostText;
+        private NumericUpDown _tcpPortNumeric;
         private ComboBox _portCombo;
         private Button _refreshPortsButton;
         private ComboBox _baudCombo;
@@ -76,100 +81,150 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
 
-            var portLabel = new Label { Text = "Port", Location = new Point(172, 29), AutoSize = true };
-            _portCombo = new ComboBox
+            var transportLabel = new Label { Text = "Bağlantı", Location = new Point(172, 29), AutoSize = true };
+            _transportCombo = new ComboBox
             {
-                Location = new Point(208, 25),
-                Width = 95,
-                DropDownStyle = ComboBoxStyle.DropDown
-            };
-            _refreshPortsButton = new Button
-            {
-                Text = "⟳",
-                Location = new Point(307, 24),
-                Size = new Size(30, 25)
+                Location = new Point(232, 25),
+                Width = 130,
+                DropDownStyle = ComboBoxStyle.DropDownList
             };
 
-            var baudLabel = new Label { Text = "Baud", Location = new Point(352, 29), AutoSize = true };
-            _baudCombo = new ComboBox
-            {
-                Location = new Point(392, 25),
-                Width = 85,
-                DropDownStyle = ComboBoxStyle.DropDown
-            };
-
-            var timeoutLabel = new Label { Text = "Zaman aşımı (sn)", Location = new Point(492, 29), AutoSize = true };
+            var timeoutLabel = new Label { Text = "Zaman aşımı (sn)", Location = new Point(382, 29), AutoSize = true };
             _timeoutNumeric = new NumericUpDown
             {
-                Location = new Point(596, 25),
+                Location = new Point(486, 25),
                 Width = 60,
                 Minimum = 1,
                 Maximum = 120,
                 Value = 5
             };
 
-            var dataBitsLabel = new Label { Text = "Veri biti", Location = new Point(12, 65), AutoSize = true };
+            // --- Seri port satırı ---
+            _serialPanel = new Panel { Location = new Point(6, 54), Size = new Size(1060, 32) };
+
+            var portLabel = new Label { Text = "Port", Location = new Point(6, 8), AutoSize = true };
+            _portCombo = new ComboBox
+            {
+                Location = new Point(44, 4),
+                Width = 95,
+                DropDownStyle = ComboBoxStyle.DropDown
+            };
+            _refreshPortsButton = new Button
+            {
+                Text = "⟳",
+                Location = new Point(143, 3),
+                Size = new Size(30, 25)
+            };
+
+            var baudLabel = new Label { Text = "Baud", Location = new Point(184, 8), AutoSize = true };
+            _baudCombo = new ComboBox
+            {
+                Location = new Point(224, 4),
+                Width = 85,
+                DropDownStyle = ComboBoxStyle.DropDown
+            };
+
+            var dataBitsLabel = new Label { Text = "Veri biti", Location = new Point(319, 8), AutoSize = true };
             _dataBitsNumeric = new NumericUpDown
             {
-                Location = new Point(75, 61),
-                Width = 55,
+                Location = new Point(382, 4),
+                Width = 50,
                 Minimum = 5,
                 Maximum = 8,
                 Value = 8
             };
 
-            var parityLabel = new Label { Text = "Parite", Location = new Point(148, 65), AutoSize = true };
+            var parityLabel = new Label { Text = "Parite", Location = new Point(442, 8), AutoSize = true };
             _parityCombo = new ComboBox
             {
-                Location = new Point(195, 61),
-                Width = 108,
+                Location = new Point(489, 4),
+                Width = 95,
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
 
-            var stopBitsLabel = new Label { Text = "Stop biti", Location = new Point(320, 65), AutoSize = true };
+            var stopBitsLabel = new Label { Text = "Stop biti", Location = new Point(594, 8), AutoSize = true };
             _stopBitsCombo = new ComboBox
             {
-                Location = new Point(383, 61),
-                Width = 94,
+                Location = new Point(654, 4),
+                Width = 90,
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
+
+            _serialPanel.Controls.Add(portLabel);
+            _serialPanel.Controls.Add(_portCombo);
+            _serialPanel.Controls.Add(_refreshPortsButton);
+            _serialPanel.Controls.Add(baudLabel);
+            _serialPanel.Controls.Add(_baudCombo);
+            _serialPanel.Controls.Add(dataBitsLabel);
+            _serialPanel.Controls.Add(_dataBitsNumeric);
+            _serialPanel.Controls.Add(parityLabel);
+            _serialPanel.Controls.Add(_parityCombo);
+            _serialPanel.Controls.Add(stopBitsLabel);
+            _serialPanel.Controls.Add(_stopBitsCombo);
+
+            // --- Ethernet satırı ---
+            _ethernetPanel = new Panel { Location = new Point(6, 92), Size = new Size(1060, 32) };
+
+            var hostLabel = new Label { Text = "IP / Host", Location = new Point(6, 8), AutoSize = true };
+            _hostText = new TextBox
+            {
+                Location = new Point(69, 4),
+                Width = 150
+            };
+
+            var tcpPortLabel = new Label { Text = "TCP Port", Location = new Point(234, 8), AutoSize = true };
+            _tcpPortNumeric = new NumericUpDown
+            {
+                Location = new Point(299, 4),
+                Width = 80,
+                Minimum = 1,
+                Maximum = 65535,
+                Value = 10001
+            };
+
+            var tcpHintLabel = new Label
+            {
+                Text = "OMNIA Ethernet Card varsayılan TCP portu 10001'dir.",
+                Location = new Point(394, 8),
+                AutoSize = true,
+                ForeColor = Color.DimGray
+            };
+
+            _ethernetPanel.Controls.Add(hostLabel);
+            _ethernetPanel.Controls.Add(_hostText);
+            _ethernetPanel.Controls.Add(tcpPortLabel);
+            _ethernetPanel.Controls.Add(_tcpPortNumeric);
+            _ethernetPanel.Controls.Add(tcpHintLabel);
 
             _connectButton = new Button
             {
                 Text = "Bağlan",
-                Location = new Point(12, 97),
+                Location = new Point(12, 132),
                 Size = new Size(110, 30)
             };
             _disconnectButton = new Button
             {
                 Text = "Bağlantıyı Kes",
-                Location = new Point(130, 97),
+                Location = new Point(130, 132),
                 Size = new Size(120, 30),
                 Enabled = false
             };
             _statusLabel = new Label
             {
                 Text = "● Bağlı değil",
-                Location = new Point(264, 104),
+                Location = new Point(264, 139),
                 AutoSize = true,
                 ForeColor = Color.Firebrick
             };
 
             _connectionGroup.Controls.Add(brandLabel);
             _connectionGroup.Controls.Add(_brandCombo);
-            _connectionGroup.Controls.Add(portLabel);
-            _connectionGroup.Controls.Add(_portCombo);
-            _connectionGroup.Controls.Add(_refreshPortsButton);
-            _connectionGroup.Controls.Add(baudLabel);
-            _connectionGroup.Controls.Add(_baudCombo);
+            _connectionGroup.Controls.Add(transportLabel);
+            _connectionGroup.Controls.Add(_transportCombo);
             _connectionGroup.Controls.Add(timeoutLabel);
             _connectionGroup.Controls.Add(_timeoutNumeric);
-            _connectionGroup.Controls.Add(dataBitsLabel);
-            _connectionGroup.Controls.Add(_dataBitsNumeric);
-            _connectionGroup.Controls.Add(parityLabel);
-            _connectionGroup.Controls.Add(_parityCombo);
-            _connectionGroup.Controls.Add(stopBitsLabel);
-            _connectionGroup.Controls.Add(_stopBitsCombo);
+            _connectionGroup.Controls.Add(_serialPanel);
+            _connectionGroup.Controls.Add(_ethernetPanel);
             _connectionGroup.Controls.Add(_connectButton);
             _connectionGroup.Controls.Add(_disconnectButton);
             _connectionGroup.Controls.Add(_statusLabel);
@@ -249,14 +304,14 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             var rawSectionLabel = new Label
             {
                 Text = "Ham komut gönder",
-                Location = new Point(14, 228),
+                Location = new Point(14, 220),
                 AutoSize = true,
                 ForeColor = Color.DimGray
             };
 
             _rawCommandText = new TextBox
             {
-                Location = new Point(14, 246),
+                Location = new Point(14, 238),
                 Width = 268,
                 Font = new Font(FontFamily.GenericMonospace, 9f)
             };
@@ -264,7 +319,7 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             _expectResponseCheck = new CheckBox
             {
                 Text = "Yanıt satırı bekle",
-                Location = new Point(14, 272),
+                Location = new Point(14, 264),
                 AutoSize = true,
                 Checked = true
             };
@@ -272,21 +327,21 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             _sendRawButton = new Button
             {
                 Text = "Gönder",
-                Location = new Point(14, 294),
+                Location = new Point(14, 286),
                 Size = new Size(268, 28)
             };
 
             _discardInputButton = new Button
             {
                 Text = "Giriş Tamponunu Boşalt",
-                Location = new Point(14, 328),
+                Location = new Point(14, 320),
                 Size = new Size(268, 28)
             };
 
             _confirmBeforeTestCheck = new CheckBox
             {
                 Text = "TEST öncesi onay iste",
-                Location = new Point(14, 364),
+                Location = new Point(14, 352),
                 AutoSize = true,
                 Checked = true
             };
@@ -407,9 +462,9 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             };
             _root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 310f));
             _root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 142f));
-            _root.RowStyles.Add(new RowStyle(SizeType.Percent, 62f));
-            _root.RowStyles.Add(new RowStyle(SizeType.Percent, 38f));
+            _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 172f));
+            _root.RowStyles.Add(new RowStyle(SizeType.Percent, 68f));
+            _root.RowStyles.Add(new RowStyle(SizeType.Percent, 32f));
 
             _root.Controls.Add(_connectionGroup, 0, 0);
             _root.SetColumnSpan(_connectionGroup, 2);
