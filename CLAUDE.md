@@ -332,8 +332,13 @@ DeviceAdapter.Tests/                   (xUnit veya NUnit, multi-target: net472;n
   10001. **AN16'da ise LAN üzerinden komut protokolü kılavuzda tanımlı DEĞİL**
   (haberleşme portu teknik özellik tablosunda "RS232, opsiyonel RS485/GPIB" olarak
   geçer; arka paneldeki LAN konnektörünün kılavuzdaki tek belgelenmiş işlevi MES
-  entegrasyonudur). `TcpTransport` AN16 ile de kullanılabilir ama bu, kılavuzdan
-  doğrulanamayan bir varsayıma dayanır — sahada denenmeli.
+  entegrasyonudur). **Sahada denendi, ÇALIŞMIYOR:** cihazın "TCP" menüsünde tek alan
+  seti "TCP Server IP Address" / "TCP Server Port" — bu isimlendirme (kendi IP'si değil,
+  bağlanılacak bir sunucunun adresi istenmesi) cihazın bu ekranda TCP **client** olarak
+  davrandığını, gelen bağlantı kabul eden bir server AÇMADIĞINI gösteriyor (OMNIA'nın
+  "Device IP Address" alanıyla tam tersi bir isimlendirme). Doğrulama: cihaza ping dahi
+  atılamadı, ağ üzerinde bulunamadı. Sonuç: **AN16 için `TcpTransport` kullanılamaz,
+  RS232 tek yoldur.** `TcpConnectionOptions`/`TransportFactory` OMNIA'ya özel kalmalı.
 - Üçüncü bir marka (örn. Chroma, Kikusui) — mimari buna açık bırakıldı
   (yeni `IDeviceAdapter` implementasyonu eklemek yeterli), ancak şu an geliştirme
   kapsamında değil.

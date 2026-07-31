@@ -189,10 +189,12 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
 
             if (ethernet && SelectedBrand == DeviceBrand.Ainuo)
             {
-                AppendLog(LogKind.Info,
-                    "Uyarı: AN16 kullanıcı kılavuzunda LAN üzerinden komut protokolü tanımlanmamıştır " +
-                    "(haberleşme portu RS232, opsiyonel RS485/GPIB olarak belirtilir; LAN'ın kılavuzdaki " +
-                    "tek işlevi MES entegrasyonudur). Bu bağlantı doğrulanmamış bir varsayıma dayanır.");
+                AppendLog(LogKind.Error,
+                    "AN16 + Ethernet SAHADA DENENDİ, ÇALIŞMIYOR: cihazın 'TCP' menüsü sadece " +
+                    "'TCP Server IP/Port' alanları içeriyor (kendi kimliği değil, bağlanılacak bir " +
+                    "sunucunun adresi) — cihaz muhtemelen dışa doğru bir MES sunucusuna bağlanan " +
+                    "TCP client, gelen bağlantı kabul eden bir server açmıyor. Ağ üzerinde ping " +
+                    "dahi alınamadı. AN16 ile haberleşme için tek yol RS232'dir.");
             }
         }
 
