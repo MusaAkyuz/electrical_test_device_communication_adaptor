@@ -214,6 +214,11 @@ Appendix B ve OMNIA2 §7.4.6 kılavuzlarındaki gerçek örnek yanıtlardan alı
 
 ## Bilinen Sınırlamalar
 
+- **AİNUO AN16 yalnızca RS232 destekler.** Ethernet sahada denendi, çalışmadı;
+  `AinuoAdapter`'a `TcpConnectionOptions` verilirse `NotSupportedException` fırlatılır.
+- **OMNIA sahada henüz doğrulanmadı (YAPILACAK).** Adaptör sadece kılavuz örnekleriyle
+  birim testlerinden geçti; RS232 ve Ethernet bağlantılarının ikisi de gerçek cihazla
+  denenmeli. Detay: [CLAUDE.md](CLAUDE.md) Bölüm 4.3.
 - AİNUO paralel test yanıtı (iki istasyon aynı anda + touch current/power'a özgü ek
   alanlar) parse edilmez; `RawResponse` içinde ham veri korunur.
 - OMNIA `RD`/`TD?` yanıtındaki 2-4. metre değerleri (ACW testi 4 metre döner) şu an

@@ -115,6 +115,14 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
                 throw new ArgumentNullException(nameof(options));
             }
 
+            // AN16 + Ethernet sahada denendi, çalışmadı: cihazın TCP menüsü onu TCP client
+            // yapıyor, gelen bağlantı kabul etmiyor (bkz. TcpConnectionOptions). Tek yol RS232.
+            if (!(options is SerialConnectionOptions))
+            {
+                throw new NotSupportedException(
+                    $"AİNUO AN16 yalnızca RS232 (SerialConnectionOptions) ile desteklenir; verilen: {options.GetType().Name}.");
+            }
+
             if (_transport == null)
             {
                 _transport = TransportFactory.Create(options);

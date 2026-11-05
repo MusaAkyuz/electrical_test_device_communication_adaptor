@@ -197,6 +197,21 @@ gibi) verilerek parse mantığı cihaz bağlamadan doğrulanır.
 - Format: `{step, test_type, status, meter1, meter2, meter3}` — birim yazılmaz, sadece
   sayısal değer (örn. akım her zaman µA cinsinden döner).
 
+### 4.3. Saha Doğrulama Durumu
+
+| Cihaz | RS232 | Ethernet |
+|---|---|---|
+| AİNUO AN16 | Kayıt yok — sonuç bu tabloya işlenmeli | **Denendi, çalışmıyor** — `AinuoAdapter.ConnectAsync` `TcpConnectionOptions` verilirse `NotSupportedException` fırlatır |
+| OMNIA / OMNIA II | **YAPILACAK:** saha testi yapılmadı | **YAPILACAK:** saha testi yapılmadı |
+
+> **TODO (OMNIA):** OMNIA adaptörü şu ana kadar yalnızca `FakeTransport` ile, kılavuzdaki
+> örnek yanıtlara karşı test edildi; gerçek cihazla ne RS232 ne Ethernet üzerinden
+> doğrulandı. Her iki bağlantı tipi de TestHarness ile sahada denenmeli:
+> bağlan → `*IDN?` → `ST?` → `RD n?` (tüm adımlar) → `TEST`/`RESET`.
+> RS232 için kontrol listesi: null-modem/düz kablo, 9600/8/1/parity yok,
+> `HandshakeMode.AckNak`, Ethernet kartı (Opsiyon 09) takılıyken RS232 arayüzünün
+> hâlâ aktif olup olmadığı. Sonuçlar bu tabloya işlenmeli.
+
 ---
 
 ## 5. Kütüphane İçi Genel Prensipler
@@ -338,7 +353,9 @@ DeviceAdapter.Tests/                   (xUnit veya NUnit, multi-target: net472;n
   davrandığını, gelen bağlantı kabul eden bir server AÇMADIĞINI gösteriyor (OMNIA'nın
   "Device IP Address" alanıyla tam tersi bir isimlendirme). Doğrulama: cihaza ping dahi
   atılamadı, ağ üzerinde bulunamadı. Sonuç: **AN16 için `TcpTransport` kullanılamaz,
-  RS232 tek yoldur.** `TcpConnectionOptions`/`TransportFactory` OMNIA'ya özel kalmalı.
+  RS232 tek yoldur.** `TcpConnectionOptions`/`TransportFactory` OMNIA'ya özel kalmalı;
+  `AinuoAdapter` TCP ayarını reddeder. OMNIA Ethernet'i de henüz sahada doğrulanmadı
+  (bkz. Bölüm 4.3).
 - Üçüncü bir marka (örn. Chroma, Kikusui) — mimari buna açık bırakıldı
   (yeni `IDeviceAdapter` implementasyonu eklemek yeterli), ancak şu an geliştirme
   kapsamında değil.

@@ -125,6 +125,17 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
         }
 
         [Fact]
+        public async Task ConnectAsync_TcpOptions_ThrowsNotSupportedException()
+        {
+            var transport = new FakeTransport();
+            var adapter = new AinuoAdapter(transport);
+
+            await Assert.ThrowsAsync<NotSupportedException>(
+                () => adapter.ConnectAsync(new TcpConnectionOptions { Host = "192.168.1.10" }));
+            Assert.False(transport.IsOpen);
+        }
+
+        [Fact]
         public async Task ReadAllResultsAsync_NotConnected_ThrowsDeviceCommunicationException()
         {
             var adapter = new AinuoAdapter(new FakeTransport());
