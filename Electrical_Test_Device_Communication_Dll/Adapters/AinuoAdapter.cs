@@ -22,6 +22,9 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
     /// terminatör \r\n veya \r; cihazdan gelen yanıtların terminatörü \n'dir. Handshake
     /// yok — kontrol komutları (TEST/RESET) cihaz tarafından aynen echo edilir.
     ///
+    /// Adım numaraları: cihaz adımları 0'dan numaralar (RD nn?, nn = 0-49 → 1-50. adımlar).
+    /// Bu adaptör dışarıya 1'den başlayan numara verir ve alır; OMNIA ile aynı düzen.
+    ///
     /// Bilinçli olarak desteklenmeyen kısımlar (RawResponse'ta ham veri kaybolmaz):
     /// - Paralel test yanıtı (aynı anda iki istasyon + touch current/power'a özgü ek
     ///   alanlar, örn. "MD-A,U1/2/3" veya güç faktörü) parse edilmez.
@@ -98,6 +101,10 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
 
         private readonly ILogger<AinuoAdapter> _logger;
         private readonly bool _ownsTransport;
+
+        // Seri port tek bir bayt akışıdır: periyodik sorgu ile operatör komutu aynı anda
+        // gönderilirse yanıtlar karışır. Her komut bu kilit altında sırayla çalışır.
+        private readonly SemaphoreSlim _commandLock = new SemaphoreSlim(1, 1);
         private ITransport _transport;
         private bool _isTestRunning;
 
@@ -140,32 +147,50 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             }
         }
 
-        public async Task StartTestAsync(CancellationToken ct = default)
+        public Task StartTestAsync(CancellationToken ct = default)
         {
-            EnsureConnected();
-            await SendControlCommandAsync("TEST", ct).ConfigureAwait(false);
-            _isTestRunning = true;
+            return RunExclusiveAsync(async () =>
+            {
+                await SendControlCommandAsync("TEST", ct).ConfigureAwait(false);
+                _isTestRunning = true;
+            }, ct);
         }
 
-        public async Task StopTestAsync(CancellationToken ct = default)
+        public Task StopTestAsync(CancellationToken ct = default)
         {
-            EnsureConnected();
-            await SendControlCommandAsync("RESET", ct).ConfigureAwait(false);
-            _isTestRunning = false;
+            return RunExclusiveAsync(async () =>
+            {
+                await SendControlCommandAsync("RESET", ct).ConfigureAwait(false);
+                _isTestRunning = false;
+            }, ct);
         }
 
         public async Task<TestResultSet> ReadAllResultsAsync(CancellationToken ct = default)
         {
-            EnsureConnected();
-            var raw = await SendCommandAndReadAsync("TD?", "TD?", ct).ConfigureAwait(false);
-            return ParseTdResponse(raw);
+            TestResultSet result = null;
+            await RunExclusiveAsync(async () =>
+            {
+                var raw = await SendCommandAndReadAsync("TD?", "TD?", ct).ConfigureAwait(false);
+                result = ParseTdResponse(raw);
+            }, ct).ConfigureAwait(false);
+            return result;
         }
 
+        /// <param name="stepNumber">1'den başlayan adım numarası (cihaza 0 tabanlı gönderilir).</param>
         public async Task<TestResult> ReadStepAsync(int stepNumber, CancellationToken ct = default)
         {
-            EnsureConnected();
-            var raw = await SendCommandAndReadAsync($"RD {stepNumber}?", "RD", ct).ConfigureAwait(false);
-            return ParseRdResponse(raw, stepNumber);
+            if (stepNumber < 1)
+            {
+                throw new ArgumentOutOfRangeException(nameof(stepNumber), stepNumber, "Adım numarası 1'den başlar.");
+            }
+
+            TestResult result = null;
+            await RunExclusiveAsync(async () =>
+            {
+                var raw = await SendCommandAndReadAsync($"RD {stepNumber - 1}?", "RD", ct).ConfigureAwait(false);
+                result = ParseRdResponse(raw, stepNumber);
+            }, ct).ConfigureAwait(false);
+            return result;
         }
 
         public Task<DeviceStatus> GetStatusAsync(CancellationToken ct = default)
@@ -241,6 +266,20 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             }
         }
 
+        private async Task RunExclusiveAsync(Func<Task> command, CancellationToken ct)
+        {
+            EnsureConnected();
+            await _commandLock.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await command().ConfigureAwait(false);
+            }
+            finally
+            {
+                _commandLock.Release();
+            }
+        }
+
         /// <summary>
         /// TD? yanıtı: "TD? step;step;...;grup_sonucu". Her step token'ı kendi içinde
         /// "itemcode,value,conclusion_code" olarak virgülle ayrılmıştır. Son ';'den
@@ -264,7 +303,7 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             var steps = new List<TestResult>();
             for (var i = 0; i < parts.Length - 1; i++)
             {
-                steps.Add(ParseStepFields(parts[i], i, raw));
+                steps.Add(ParseStepFields(parts[i], i + 1, raw));
             }
 
             var groupToken = parts[parts.Length - 1].Trim();
@@ -335,10 +374,13 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
                 throw new DeviceCommunicationException($"RD {requestedStep}? yanıtı beklenen alan sayısında değil (paralel test yanıtı desteklenmiyor).", raw);
             }
 
-            if (!int.TryParse(fields[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var step))
+            if (!int.TryParse(fields[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var deviceStep))
             {
                 throw new DeviceCommunicationException($"RD {requestedStep}? adım numarası ayrıştırılamadı.", raw);
             }
+
+            // Cihaz 0 tabanlı döner ("RD 1,..." = 2. adım).
+            var step = deviceStep + 1;
 
             if (!int.TryParse(fields[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var itemCode))
             {
@@ -353,7 +395,7 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             var (timeValue, _) = ParseNumericWithUnit(fields[3]);
             TimeSpan? elapsed = TimeSpan.FromSeconds(timeValue);
 
-            var (outputValue, _) = ParseNumericWithUnit(fields[4]);
+            var (outputValue, outputUnit) = ParseNumericWithUnit(fields[4]);
             var (measuredValue, unit) = ParseNumericWithUnit(fields[5]);
 
             return new TestResult
@@ -364,6 +406,7 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
                 MeasuredValue = measuredValue,
                 Unit = unit,
                 OutputValue = outputValue,
+                OutputUnit = outputUnit,
                 ElapsedTime = elapsed,
                 RawResponse = raw
             };
@@ -393,6 +436,8 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             {
                 disposable.Dispose();
             }
+
+            _commandLock.Dispose();
         }
     }
 }

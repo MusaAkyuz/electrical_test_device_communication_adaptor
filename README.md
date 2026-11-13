@@ -152,9 +152,37 @@ Tek bir adımı okumak için:
 TestResult step3 = await adapter.ReadStepAsync(3);
 ```
 
-> Not: AİNUO'da adım numarası yürütme sırasıdır; OMNIA'da dosyadaki kayıtlı sıradır
-> (yürütme sırası değil). Bu fark adaptör içinde ele alınır, çağıran kod bunu bilmek
-> zorunda değildir.
+> Not: Adım numaraları iki markada da 1'den başlar. AİNUO cihazı adımları 0'dan
+> numaralar (`RD 0?` = 1. adım); adaptör bu dönüşümü kendisi yapar. AİNUO'da adım
+> numarası yürütme sırasıdır; OMNIA'da dosyadaki kayıtlı sıradır (yürütme sırası değil).
+>
+> Adaptörler komutları kendi içinde sıraya alır: periyodik sorgu ile START/RESET aynı
+> anda çağrılsa bile seri porta tek komut gider.
+
+### Bölümlü test (START → N adım → WAIT → START → M adım)
+
+`SegmentedTestRunner`, cihaz programını START ile başlatılan bölümler halinde yürütür ve
+her bölümün bittiğini o bölüme düşen adımların durumundan anlar. Waiting adımları
+sayılmaz. İlk kalan adımda bölüm biter ve cihaza RESET gönderilir.
+
+```csharp
+var runner = new SegmentedTestRunner(adapter);           // varsayılan sorgu aralığı 500 ms
+
+await runner.BeginProductAsync();                         // yeni ürün: RESET + takip sıfırlanır
+SegmentResult first = await runner.RunSegmentAsync(3, TimeSpan.FromSeconds(60), progress);
+if (first.IsPassed)
+{
+    SegmentResult second = await runner.RunSegmentAsync(1, TimeSpan.FromSeconds(30), progress);
+}
+
+// first.Outcome: Passed / Failed / Aborted / TimedOut / StepCountMismatch / CommunicationError
+// first.Steps, first.FailedStep, first.PassedSteps, first.CompletedSteps
+```
+
+Bölüm bitince adımlar `RD n?` ile tek tek yeniden okunur (`ReadStepDetailsOnFinish`,
+varsayılan açık); AİNUO'da çıkış değeri ve geçen süre yalnızca bu sorguyla gelir.
+TEST'ten hemen sonraki sorgu önceki ürünün sonucunu döndürebileceği için bölüm, cihazın
+çalıştığı en az bir kez görülmeden bitmiş sayılmaz.
 
 ### 5. Cihaz durumunu sorgulayın
 

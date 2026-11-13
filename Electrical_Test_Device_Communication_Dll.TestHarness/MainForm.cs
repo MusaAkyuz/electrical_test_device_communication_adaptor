@@ -170,8 +170,9 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             else
             {
                 _baudCombo.Text = "38400";
-                _stepNumeric.Minimum = -1;
-                _stepNumeric.Maximum = 49;
+                // Adaptör 1 tabanlı numara alır, cihaza 0 tabanlı (RD 0-49?) gönderir.
+                _stepNumeric.Minimum = 1;
+                _stepNumeric.Maximum = 50;
                 _rawCommandText.PlaceholderText = "örn. TD?  /  RD 1?  /  ENTER-TEST";
             }
         }

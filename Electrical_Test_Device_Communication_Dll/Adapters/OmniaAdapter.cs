@@ -85,6 +85,10 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
 
         private readonly ILogger<OmniaAdapter> _logger;
         private readonly bool _ownsTransport;
+
+        // Periyodik sorgu ile operatör komutu aynı anda gönderilirse ACK baytları ve veri
+        // satırları karışır. Her komut bu kilit altında sırayla çalışır.
+        private readonly SemaphoreSlim _commandLock = new SemaphoreSlim(1, 1);
         private ITransport _transport;
         private bool _isTestRunning;
 
@@ -119,31 +123,35 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             }
         }
 
-        public async Task StartTestAsync(CancellationToken ct = default)
+        public Task StartTestAsync(CancellationToken ct = default)
         {
-            EnsureConnected();
-            await SendCommandWithHandshakeAsync("TEST", ct).ConfigureAwait(false);
-            _isTestRunning = true;
+            return RunExclusiveAsync(async () =>
+            {
+                await SendCommandWithHandshakeAsync("TEST", ct).ConfigureAwait(false);
+                _isTestRunning = true;
+            }, ct);
         }
 
-        public async Task StopTestAsync(CancellationToken ct = default)
+        public Task StopTestAsync(CancellationToken ct = default)
         {
-            EnsureConnected();
-            await SendCommandWithHandshakeAsync("RESET", ct).ConfigureAwait(false);
-            _isTestRunning = false;
+            return RunExclusiveAsync(async () =>
+            {
+                await SendCommandWithHandshakeAsync("RESET", ct).ConfigureAwait(false);
+                _isTestRunning = false;
+            }, ct);
         }
 
         public async Task<TestResultSet> ReadAllResultsAsync(CancellationToken ct = default)
         {
-            EnsureConnected();
-
-            var stepCount = await GetStepCountAsync(ct).ConfigureAwait(false);
-            var steps = new List<TestResult>(stepCount);
-
-            for (var step = 1; step <= stepCount; step++)
+            var steps = new List<TestResult>();
+            await RunExclusiveAsync(async () =>
             {
-                steps.Add(await ReadStepAsync(step, ct).ConfigureAwait(false));
-            }
+                var stepCount = await GetStepCountAsync(ct).ConfigureAwait(false);
+                for (var step = 1; step <= stepCount; step++)
+                {
+                    steps.Add(await ReadStepCoreAsync(step, ct).ConfigureAwait(false));
+                }
+            }, ct).ConfigureAwait(false);
 
             return new TestResultSet
             {
@@ -156,9 +164,12 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
 
         public async Task<TestResult> ReadStepAsync(int stepNumber, CancellationToken ct = default)
         {
-            EnsureConnected();
-            var raw = await SendCommandWithHandshakeAndReadAsync($"RD {stepNumber}?", ct).ConfigureAwait(false);
-            return ParseRdResponse(raw, stepNumber);
+            TestResult result = null;
+            await RunExclusiveAsync(async () =>
+            {
+                result = await ReadStepCoreAsync(stepNumber, ct).ConfigureAwait(false);
+            }, ct).ConfigureAwait(false);
+            return result;
         }
 
         public async Task<DeviceStatus> GetStatusAsync(CancellationToken ct = default)
@@ -167,7 +178,10 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
 
             try
             {
-                identity = await SendCommandWithHandshakeAndReadAsync("*IDN?", ct).ConfigureAwait(false);
+                await RunExclusiveAsync(async () =>
+                {
+                    identity = await SendCommandWithHandshakeAndReadAsync("*IDN?", ct).ConfigureAwait(false);
+                }, ct).ConfigureAwait(false);
             }
             catch (DeviceCommunicationException ex)
             {
@@ -180,6 +194,26 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
                 IsTestRunning = _isTestRunning,
                 DeviceIdentity = identity
             };
+        }
+
+        private async Task<TestResult> ReadStepCoreAsync(int stepNumber, CancellationToken ct)
+        {
+            var raw = await SendCommandWithHandshakeAndReadAsync($"RD {stepNumber}?", ct).ConfigureAwait(false);
+            return ParseRdResponse(raw, stepNumber);
+        }
+
+        private async Task RunExclusiveAsync(Func<Task> command, CancellationToken ct)
+        {
+            EnsureConnected();
+            await _commandLock.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await command().ConfigureAwait(false);
+            }
+            finally
+            {
+                _commandLock.Release();
+            }
         }
 
         /// <summary>
@@ -296,6 +330,8 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             {
                 disposable.Dispose();
             }
+
+            _commandLock.Dispose();
         }
     }
 }

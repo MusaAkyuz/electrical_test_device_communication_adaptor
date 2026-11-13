@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Electrical_Test_Device_Communication_Dll.Adapters;
 using Electrical_Test_Device_Communication_Dll.Exceptions;
@@ -33,6 +34,9 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
             Assert.Equal(5, result.Steps.Count);
             Assert.Equal(GroupTestStatus.Fail, result.GroupStatus);
 
+            // Adım numaraları 1'den başlar.
+            Assert.Equal(new[] { 1, 2, 3, 4, 5 }, result.Steps.Select(s => s.Step));
+
             Assert.Equal(TestType.Ground, result.Steps[0].TestType);
             Assert.Equal(TestStatus.OpenCircuitProtection, result.Steps[0].Status);
             Assert.Equal(6.40, result.Steps[0].MeasuredValue, 2);
@@ -53,6 +57,9 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
             Assert.Equal(TestStatus.Pass, result.Steps[4].Status);
         }
 
+        /// <summary>
+        /// Kılavuz: "RD 1,0,2,..." = 2. adım. Cihaz 0 tabanlı, adaptör 1 tabanlı.
+        /// </summary>
         [Fact]
         public async Task ReadStepAsync_ParsesUnparallelManualExample()
         {
@@ -60,13 +67,15 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
             transport.EnqueueLine("RD 1,0, 2,0.0s, 4.12kV, >40mA");
             var adapter = await CreateConnectedAdapterAsync(transport);
 
-            var result = await adapter.ReadStepAsync(1);
+            var result = await adapter.ReadStepAsync(2);
 
-            Assert.Equal(1, result.Step);
+            Assert.Contains("RD 1?\r\n", transport.WrittenData);
+            Assert.Equal(2, result.Step);
             Assert.Equal(TestType.Acw, result.TestType);
             Assert.Equal(TestStatus.FailUpper, result.Status);
             Assert.Equal(TimeSpan.Zero, result.ElapsedTime);
             Assert.Equal(4.12, result.OutputValue.Value, 2);
+            Assert.Equal("kV", result.OutputUnit);
             Assert.Equal(40, result.MeasuredValue, 2);
             Assert.Equal("mA", result.Unit);
         }
@@ -85,9 +94,17 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
             transport.EnqueueLine($"RD 0,0,{conclusionCode},0.0s,0V,0A");
             var adapter = await CreateConnectedAdapterAsync(transport);
 
-            var result = await adapter.ReadStepAsync(0);
+            var result = await adapter.ReadStepAsync(1);
 
             Assert.Equal(expected, result.Status);
+        }
+
+        [Fact]
+        public async Task ReadStepAsync_StepNumberBelowOne_ThrowsArgumentOutOfRange()
+        {
+            var adapter = await CreateConnectedAdapterAsync(new FakeTransport());
+
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => adapter.ReadStepAsync(0));
         }
 
         [Fact]
@@ -201,7 +218,7 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
             transport.EnqueueLine("RD 1,0, 2,0.0s, 4.12kV, >40mA");
             var adapter = await CreateConnectedAdapterAsync(transport);
 
-            var result = await adapter.ReadStepAsync(1);
+            var result = await adapter.ReadStepAsync(2);
 
             Assert.Equal(TestType.Acw, result.TestType);
             Assert.Equal(TestStatus.FailUpper, result.Status);
