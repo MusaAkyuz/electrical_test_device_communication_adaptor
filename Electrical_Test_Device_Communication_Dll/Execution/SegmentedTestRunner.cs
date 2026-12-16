@@ -63,10 +63,25 @@ namespace Electrical_Test_Device_Communication_Dll.Execution
         public bool ReadStepDetailsOnFinish { get; set; } = true;
 
         /// <summary>
+        /// true ise geçen bölümden sonra da cihaza RESET gönderilir (adım detayları okunduktan
+        /// sonra). Tek bölümlü (WAIT'siz) programlarda test bitince cihaz sıfırlansın diye
+        /// kullanılır. Bölümlü çalışmada false kalmalıdır: geçen bölümden sonra cihaz WAIT'te
+        /// sıradaki bölümü bekler, RESET programı başa sarar. Kalan, zaman aşımına uğrayan ya da
+        /// iptal edilen bölümlerde RESET bu ayardan bağımsız her zaman gönderilir.
+        /// </summary>
+        public bool ResetWhenPassed { get; set; }
+
+        /// <summary>
         /// Yeni ürün: cihaza RESET gönderir ve bölüm takibini sıfırlar. Her ürünün ilk
         /// bölümünden önce çağrılmalıdır.
         /// </summary>
-        public async Task BeginProductAsync(CancellationToken ct = default)
+        public Task BeginProductAsync(CancellationToken ct = default) => ResetAsync(ct);
+
+        /// <summary>
+        /// Cihaza RESET gönderir (çalışan testi durdurur, cihazdaki sonuçları temizler) ve bölüm
+        /// takibini sıfırlar. Test bitince ya da ürün istasyondan ayrılınca (Release) çağrılır.
+        /// </summary>
+        public async Task ResetAsync(CancellationToken ct = default)
         {
             await _adapter.StopTestAsync(ct).ConfigureAwait(false);
             ConsumedSteps = 0;
@@ -152,7 +167,7 @@ namespace Electrical_Test_Device_Communication_Dll.Execution
             if (result.CompletedSteps == result.ExpectedSteps)
             {
                 ConsumedSteps += result.ExpectedSteps;
-                return await FinishAsync(result, SegmentOutcome.Passed, false, null, ct).ConfigureAwait(false);
+                return await FinishAsync(result, SegmentOutcome.Passed, ResetWhenPassed, null, ct).ConfigureAwait(false);
             }
 
             switch (result.GroupStatus)
@@ -191,7 +206,8 @@ namespace Electrical_Test_Device_Communication_Dll.Execution
             {
                 try
                 {
-                    await _adapter.StopTestAsync(ct).ConfigureAwait(false);
+                    // RESET program başına sardığı için bölüm takibi de sıfırlanır.
+                    await ResetAsync(ct).ConfigureAwait(false);
                 }
                 catch (DeviceCommunicationException ex)
                 {

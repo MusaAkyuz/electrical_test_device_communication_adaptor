@@ -169,6 +169,45 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
         }
 
         [Fact]
+        public async Task PassedSegment_WithResetWhenPassed_ResetsDeviceAfterReadingDetails()
+        {
+            var (runner, transport) = await CreateAsync(readDetails: true);
+            runner.ResetWhenPassed = true;
+
+            transport.EnqueueLine("TEST");
+            transport.EnqueueLine("TD? 3,0.0mO,0;0");
+            transport.EnqueueLine("TD? 3,50mO,1;1");
+            transport.EnqueueLine("RD 0,3,1,1.0s,25.0A,50mO");
+            transport.EnqueueLine("RESET");
+
+            var result = await runner.RunSegmentAsync(1, Timeout);
+
+            Assert.Equal(SegmentOutcome.Passed, result.Outcome);
+            Assert.Equal(1, CountWrites(transport, "RESET"));
+            Assert.True(transport.WrittenData.IndexOf("RESET\r\n") > transport.WrittenData.IndexOf("RD 0?\r\n"));
+            Assert.Equal(0, runner.ConsumedSteps);
+        }
+
+        [Fact]
+        public async Task Reset_SendsReset_AndClearsConsumedSteps()
+        {
+            var (runner, transport) = await CreateAsync();
+
+            transport.EnqueueLine("TEST");
+            transport.EnqueueLine("TD? 3,0.0mO,0;0");
+            transport.EnqueueLine("TD? 3,50mO,1;1");
+            await runner.RunSegmentAsync(1, Timeout);
+            Assert.Equal(1, runner.ConsumedSteps);
+            Assert.Equal(0, CountWrites(transport, "RESET"));
+
+            transport.EnqueueLine("RESET");
+            await runner.ResetAsync();
+
+            Assert.Equal(0, runner.ConsumedSteps);
+            Assert.Equal(1, CountWrites(transport, "RESET"));
+        }
+
+        [Fact]
         public async Task BeginProduct_SendsReset_AndClearsConsumedSteps()
         {
             var (runner, transport) = await CreateAsync();
