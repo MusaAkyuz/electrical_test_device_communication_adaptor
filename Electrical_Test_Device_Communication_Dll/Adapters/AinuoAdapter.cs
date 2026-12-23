@@ -58,6 +58,8 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
         private static readonly Dictionary<int, TestStatus> ConclusionCodeMap = new Dictionary<int, TestStatus>
         {
             [0xFF] = TestStatus.NotTested,
+            // Kılavuzda yok; sahada test edilmemiş adımlar için 0xFF yerine -1 geldi.
+            [-1] = TestStatus.NotTested,
             [0] = TestStatus.Running,
             [1] = TestStatus.Pass,
             [2] = TestStatus.FailUpper,
@@ -347,7 +349,7 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             {
                 Step = step,
                 TestType = ItemCodeMap.TryGetValue(itemCode, out var testType) ? testType : TestType.Unknown,
-                Status = ConclusionCodeMap.TryGetValue(conclusionCode, out var status) ? status : TestStatus.Unknown,
+                Status = ConclusionCodeMap.TryGetValue(conclusionCode, out var status) ? status : TestStatus.UnrecognizedCode,
                 MeasuredValue = value,
                 Unit = unit,
                 RawResponse = rawResponse
@@ -402,7 +404,7 @@ namespace Electrical_Test_Device_Communication_Dll.Adapters
             {
                 Step = step,
                 TestType = ItemCodeMap.TryGetValue(itemCode, out var testType) ? testType : TestType.Unknown,
-                Status = ConclusionCodeMap.TryGetValue(conclusionCode, out var status) ? status : TestStatus.Unknown,
+                Status = ConclusionCodeMap.TryGetValue(conclusionCode, out var status) ? status : TestStatus.UnrecognizedCode,
                 MeasuredValue = measuredValue,
                 Unit = unit,
                 OutputValue = outputValue,

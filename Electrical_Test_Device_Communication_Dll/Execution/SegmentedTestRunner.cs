@@ -72,10 +72,28 @@ namespace Electrical_Test_Device_Communication_Dll.Execution
         public bool ResetWhenPassed { get; set; }
 
         /// <summary>
-        /// Yeni ürün: cihaza RESET gönderir ve bölüm takibini sıfırlar. Her ürünün ilk
-        /// bölümünden önce çağrılmalıdır.
+        /// false ise runner cihaza kendiliğinden hiç RESET göndermez: kalan, zaman aşımına uğrayan,
+        /// iptal edilen ya da haberleşme hatasıyla biten bölümlerde, <see cref="ResetWhenPassed"/>
+        /// ile geçen bölümlerde ve <see cref="BeginProductAsync"/>'te yalnızca bölüm takibi sıfırlanır.
+        /// RESET'i yalnızca <see cref="ResetAsync"/>'i açıkça çağıran gönderir (ör. PLC isteği).
+        /// Varsayılan true: önceki davranış.
         /// </summary>
-        public Task BeginProductAsync(CancellationToken ct = default) => ResetAsync(ct);
+        public bool AutoReset { get; set; } = true;
+
+        /// <summary>
+        /// Yeni ürün: bölüm takibini sıfırlar ve <see cref="AutoReset"/> true ise cihaza RESET
+        /// gönderir. Her ürünün ilk bölümünden önce çağrılmalıdır.
+        /// </summary>
+        public Task BeginProductAsync(CancellationToken ct = default)
+        {
+            if (AutoReset)
+            {
+                return ResetAsync(ct);
+            }
+
+            ConsumedSteps = 0;
+            return Task.CompletedTask;
+        }
 
         /// <summary>
         /// Cihaza RESET gönderir (çalışan testi durdurur, cihazdaki sonuçları temizler) ve bölüm
@@ -202,7 +220,12 @@ namespace Electrical_Test_Device_Communication_Dll.Execution
                 result.FailedStep = result.Steps.FirstOrDefault(s => s.Status.GetPhase() == TestStepPhase.Failed);
             }
 
-            if (reset)
+            if (reset && !AutoReset)
+            {
+                // Cihaza komut gönderilmez; grup bittiği için sıradaki TEST programın başından başlar.
+                ConsumedSteps = 0;
+            }
+            else if (reset)
             {
                 try
                 {

@@ -9,7 +9,10 @@ namespace Electrical_Test_Device_Communication_Dll.Models
         /// <summary>Adım henüz çalışmadı (AİNUO NotTested) veya durumu tanınmadı.</summary>
         NotStarted,
 
-        /// <summary>Adım çalışıyor (AİNUO Running, OMNIA Dwell/Delay/Ramp).</summary>
+        /// <summary>
+        /// Adım çalışıyor (AİNUO Running ve LC testinin G-L / G-N / PH-L / PH-N ölçümleri,
+        /// OMNIA Dwell/Delay/Ramp).
+        /// </summary>
         InProgress,
 
         Passed,
@@ -37,6 +40,13 @@ namespace Electrical_Test_Device_Communication_Dll.Models
                 case TestStatus.Delaying:
                 case TestStatus.RampingUp:
                 case TestStatus.RampingDown:
+                // AİNUO kod 8, 9, 21, 22 (kılavuz Ek B: "For LC test, G-L / G-N / PH-L / PH-N testing"):
+                // TC/LC adımı ölçüm yapıyor, sonuç değil. Prob AUTO (G-L, G-N) ise sürenin ilk yarısı
+                // G-L, ikinci yarısı G-N ölçülür.
+                case TestStatus.LcGroundLiveTest:
+                case TestStatus.LcGroundNeutralTest:
+                case TestStatus.LcPhaseLiveTest:
+                case TestStatus.LcPhaseNeutralTest:
                     return TestStepPhase.InProgress;
 
                 case TestStatus.Pass:

@@ -225,7 +225,126 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
             Assert.Equal(1, CountWrites(transport, "RESET"));
         }
 
+        [Fact]
+        public async Task AutoResetOff_FailedSegment_DoesNotSendReset()
+        {
+            var (runner, transport) = await CreateAsync();
+            runner.AutoReset = false;
+
+            transport.EnqueueLine("TEST");
+            transport.EnqueueLine("TD? 3,50mO,1;1,0.0uA,0;1,0.0uA,255;0");
+            transport.EnqueueLine("TD? 3,50mO,1;1,>20uA,2;1,0.0uA,255;0");
+
+            var result = await runner.RunSegmentAsync(3, Timeout);
+
+            Assert.Equal(SegmentOutcome.Failed, result.Outcome);
+            Assert.Equal(0, CountWrites(transport, "RESET"));
+            Assert.Equal(0, runner.ConsumedSteps);
+        }
+
+        [Fact]
+        public async Task AutoResetOff_TimedOutAndPassedWithResetWhenPassed_DoNotSendReset()
+        {
+            var (runner, transport) = await CreateAsync();
+            runner.AutoReset = false;
+            runner.ResetWhenPassed = true;
+
+            transport.EnqueueLine("TEST");
+            transport.EnqueueLine("TD? 3,0.0mO,0;1,0.0uA,255;0");
+            var timedOut = await runner.RunSegmentAsync(2, TimeSpan.Zero);
+
+            transport.EnqueueLine("TEST");
+            transport.EnqueueLine("TD? 3,0.0mO,0;0");
+            transport.EnqueueLine("TD? 3,50mO,1;1");
+            var passed = await runner.RunSegmentAsync(1, Timeout);
+
+            Assert.Equal(SegmentOutcome.TimedOut, timedOut.Outcome);
+            Assert.Equal(SegmentOutcome.Passed, passed.Outcome);
+            Assert.Equal(0, CountWrites(transport, "RESET"));
+        }
+
+        [Fact]
+        public async Task AutoResetOff_BeginProduct_ClearsTrackingWithoutReset_ButResetAsyncStillSends()
+        {
+            var (runner, transport) = await CreateAsync();
+            runner.AutoReset = false;
+
+            transport.EnqueueLine("TEST");
+            transport.EnqueueLine("TD? 3,0.0mO,0;1,0.0uA,255;0");
+            transport.EnqueueLine("TD? 3,50mO,1;1,0.0uA,255;0");
+            await runner.RunSegmentAsync(1, Timeout);
+            Assert.Equal(1, runner.ConsumedSteps);
+
+            await runner.BeginProductAsync();
+            Assert.Equal(0, runner.ConsumedSteps);
+            Assert.Equal(0, CountWrites(transport, "RESET"));
+
+            transport.EnqueueLine("RESET");
+            await runner.ResetAsync();
+            Assert.Equal(1, CountWrites(transport, "RESET"));
+        }
+
+        /// <summary>
+        /// TC adımı prob AUTO (G-L, G-N) iken önce 8 (G-L testing), sonra 9 (G-N testing) döner;
+        /// bunlar sonuç değil ölçüm durumudur. Adım 1 (Qualified) olana kadar beklenmelidir.
+        /// </summary>
+        [Fact]
+        public async Task TouchCurrent_GlThenGnTesting_IsWaitedUntilQualified()
+        {
+            var (runner, transport) = await CreateAsync();
+
+            transport.EnqueueLine("TEST");
+            transport.EnqueueLine("TD? 3,50mO,1;4,0.0uA,8;0");
+            transport.EnqueueLine("TD? 3,50mO,1;4,0.10mA,9;0");
+            transport.EnqueueLine("TD? 3,50mO,1;4,0.12mA,1;1");
+
+            var result = await runner.RunSegmentAsync(2, Timeout);
+
+            Assert.Equal(SegmentOutcome.Passed, result.Outcome);
+            Assert.Equal(2, result.PassedSteps);
+            Assert.Null(result.FailedStep);
+        }
+
+        [Fact]
+        public async Task TouchCurrent_GnTestingThenFail_EndsAsFailed()
+        {
+            var (runner, transport) = await CreateAsync();
+
+            transport.EnqueueLine("TEST");
+            transport.EnqueueLine("TD? 3,50mO,1;4,0.10mA,9;0");
+            transport.EnqueueLine("TD? 3,50mO,1;4,>1mA,2;2");
+            transport.EnqueueLine("RESET");
+
+            var result = await runner.RunSegmentAsync(2, Timeout);
+
+            Assert.Equal(SegmentOutcome.Failed, result.Outcome);
+            Assert.Equal(2, result.FailedStep.Step);
+            Assert.Equal(TestStatus.FailUpper, result.FailedStep.Status);
+        }
+
+        [Fact]
+        public async Task StepAborted_EndsImmediately()
+        {
+            var (runner, transport) = await CreateAsync();
+
+            transport.EnqueueLine("TEST");
+            transport.EnqueueLine("TD? 3,50mO,1;4,0.10mA,9;1,0.0uA,255;0");
+            transport.EnqueueLine("TD? 3,50mO,1;4,0.10mA,30;1,0.0uA,255;30");
+            transport.EnqueueLine("RESET");
+
+            var result = await runner.RunSegmentAsync(3, Timeout);
+
+            Assert.Equal(SegmentOutcome.Failed, result.Outcome);
+            Assert.Equal(TestStatus.Aborted, result.FailedStep.Status);
+        }
+
         [Theory]
+        [InlineData(TestStatus.LcGroundLiveTest, TestStepPhase.InProgress)]
+        [InlineData(TestStatus.LcGroundNeutralTest, TestStepPhase.InProgress)]
+        [InlineData(TestStatus.LcPhaseLiveTest, TestStepPhase.InProgress)]
+        [InlineData(TestStatus.LcPhaseNeutralTest, TestStepPhase.InProgress)]
+        [InlineData(TestStatus.LcOtherState, TestStepPhase.Failed)]
+        [InlineData(TestStatus.UnrecognizedCode, TestStepPhase.Failed)]
         [InlineData(TestStatus.NotTested, TestStepPhase.NotStarted)]
         [InlineData(TestStatus.Unknown, TestStepPhase.NotStarted)]
         [InlineData(TestStatus.Running, TestStepPhase.InProgress)]

@@ -141,6 +141,40 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
             Assert.Contains("RESET\r\n", transport.WrittenData);
         }
 
+        /// <summary>
+        /// Kılavuz Ek B adım sonuç kodu tablosu: 0, 8, 9, 21, 22 devam ediyor; 1 geçti; 0xFF ve
+        /// sahada görülen -1 henüz test edilmedi; tablodaki diğerleri ve tabloda olmayan kodlar kaldı.
+        /// </summary>
+        [Theory]
+        [InlineData(255, TestStepPhase.NotStarted)]
+        [InlineData(-1, TestStepPhase.NotStarted)]
+        [InlineData(0, TestStepPhase.InProgress)]
+        [InlineData(8, TestStepPhase.InProgress)]
+        [InlineData(9, TestStepPhase.InProgress)]
+        [InlineData(21, TestStepPhase.InProgress)]
+        [InlineData(22, TestStepPhase.InProgress)]
+        [InlineData(1, TestStepPhase.Passed)]
+        [InlineData(2, TestStepPhase.Failed)]
+        [InlineData(7, TestStepPhase.Failed)]
+        [InlineData(10, TestStepPhase.Failed)]
+        [InlineData(14, TestStepPhase.Failed)]
+        [InlineData(20, TestStepPhase.Failed)]
+        [InlineData(30, TestStepPhase.Failed)]
+        [InlineData(41, TestStepPhase.Failed)]
+        [InlineData(48, TestStepPhase.Failed)]
+        [InlineData(25, TestStepPhase.Failed)]
+        [InlineData(44, TestStepPhase.Failed)]
+        public async Task ConclusionCode_IsClassifiedAsInManualTable(int code, TestStepPhase expected)
+        {
+            var transport = new FakeTransport();
+            transport.EnqueueLine($"TD? 4,0.10mA,{code};0");
+            var adapter = await CreateConnectedAdapterAsync(transport);
+
+            var result = await adapter.ReadAllResultsAsync();
+
+            Assert.Equal(expected, Assert.Single(result.Steps).Status.GetPhase());
+        }
+
         [Fact]
         public async Task ConnectAsync_TcpOptions_ThrowsNotSupportedException()
         {

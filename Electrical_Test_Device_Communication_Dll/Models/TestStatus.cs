@@ -109,6 +109,13 @@ namespace Electrical_Test_Device_Communication_Dll.Models
         FatalError,
 
         /// <summary>OMNIA "Neutral-V".</summary>
-        NeutralVoltage
+        NeutralVoltage,
+
+        /// <summary>
+        /// AİNUO: kılavuzun adım sonuç kodu tablosunda (Ek B) olmayan bir kod geldi. Tabloda
+        /// "devam ediyor" (0, 8, 9, 21, 22) ya da "geçti" (1) sayılanlar dışındaki her kod
+        /// kaldı demektir; tanınmayan kod da kaldı sayılır.
+        /// </summary>
+        UnrecognizedCode
     }
 }
