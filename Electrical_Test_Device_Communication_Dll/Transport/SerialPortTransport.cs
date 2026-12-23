@@ -13,10 +13,10 @@ namespace Electrical_Test_Device_Communication_Dll.Transport
     /// </summary>
     public class SerialPortTransport : ITransport, IDisposable
     {
-        private readonly DeviceConnectionOptions _options;
+        private readonly SerialConnectionOptions _options;
         private readonly SerialPort _serialPort;
 
-        public SerialPortTransport(DeviceConnectionOptions options)
+        public SerialPortTransport(SerialConnectionOptions options)
         {
             _options = options ?? throw new ArgumentNullException(nameof(options));
 

@@ -20,7 +20,7 @@ namespace Electrical_Test_Device_Communication_Dll.Tests
         private static async Task<OmniaAdapter> CreateConnectedAdapterAsync(FakeTransport transport)
         {
             var adapter = new OmniaAdapter(transport);
-            await adapter.ConnectAsync(new DeviceConnectionOptions { PortName = "COM1", BaudRate = 9600 });
+            await adapter.ConnectAsync(new SerialConnectionOptions { PortName = "COM1", BaudRate = 9600 });
             return adapter;
         }
 

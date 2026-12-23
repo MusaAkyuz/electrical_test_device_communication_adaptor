@@ -34,10 +34,24 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             WireEvents();
             RefreshPorts();
             ApplyBrandDefaults();
+            ApplyTransportSelection();
+        }
+
+        /// <summary>
+        /// Arayüzde seçilebilen taşıma katmanları. Kütüphane tarafında karşılığı
+        /// SerialConnectionOptions / TcpConnectionOptions tipleridir.
+        /// </summary>
+        private enum TransportKind
+        {
+            Seri,
+            Ethernet
         }
 
         private DeviceBrand SelectedBrand =>
             _brandCombo.SelectedItem is DeviceBrand brand ? brand : DeviceBrand.Ainuo;
+
+        private TransportKind SelectedTransport =>
+            _transportCombo.SelectedItem is TransportKind kind ? kind : TransportKind.Seri;
 
         /// <summary>AN16 gönderim terminatörü \r\n, OMNIA ise NL (0x0A) kullanır.</summary>
         private string CommandTerminator => SelectedBrand == DeviceBrand.Omnia ? "\n" : "\r\n";
@@ -69,6 +83,10 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             _brandCombo.Items.Add(DeviceBrand.Omnia);
             _brandCombo.SelectedIndex = 0;
 
+            _transportCombo.Items.Add(TransportKind.Seri);
+            _transportCombo.Items.Add(TransportKind.Ethernet);
+            _transportCombo.SelectedIndex = 0;
+
             _baudCombo.Items.AddRange(new object[] { 9600, 19200, 38400, 57600, 115200 });
 
             _parityCombo.Items.AddRange(new object[] { Parity.None, Parity.Odd, Parity.Even, Parity.Mark, Parity.Space });
@@ -82,6 +100,7 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
         {
             _refreshPortsButton.Click += (s, e) => RefreshPorts();
             _brandCombo.SelectedIndexChanged += (s, e) => ApplyBrandDefaults();
+            _transportCombo.SelectedIndexChanged += (s, e) => ApplyTransportSelection();
 
             _connectButton.Click += async (s, e) => await ConnectAsync();
             _disconnectButton.Click += async (s, e) => await DisconnectAsync();
@@ -151,14 +170,57 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             else
             {
                 _baudCombo.Text = "38400";
-                _stepNumeric.Minimum = -1;
-                _stepNumeric.Maximum = 49;
+                // Adaptör 1 tabanlı numara alır, cihaza 0 tabanlı (RD 0-49?) gönderir.
+                _stepNumeric.Minimum = 1;
+                _stepNumeric.Maximum = 50;
                 _rawCommandText.PlaceholderText = "örn. TD?  /  RD 1?  /  ENTER-TEST";
+            }
+        }
+
+        /// <summary>
+        /// Seçilen taşıma katmanına göre ilgili ayar satırını etkinleştirir ve cihazın
+        /// Ethernet desteğiyle ilgili kılavuz bilgisini kullanıcıya hatırlatır.
+        /// </summary>
+        private void ApplyTransportSelection()
+        {
+            var ethernet = SelectedTransport == TransportKind.Ethernet;
+
+            _serialPanel.Enabled = !ethernet;
+            _ethernetPanel.Enabled = ethernet;
+
+            if (ethernet && SelectedBrand == DeviceBrand.Ainuo)
+            {
+                AppendLog(LogKind.Error,
+                    "AN16 + Ethernet SAHADA DENENDİ, ÇALIŞMIYOR: cihazın 'TCP' menüsü sadece " +
+                    "'TCP Server IP/Port' alanları içeriyor (kendi kimliği değil, bağlanılacak bir " +
+                    "sunucunun adresi) — cihaz muhtemelen dışa doğru bir MES sunucusuna bağlanan " +
+                    "TCP client, gelen bağlantı kabul eden bir server açmıyor. Ağ üzerinde ping " +
+                    "dahi alınamadı. AN16 ile haberleşme için tek yol RS232'dir.");
             }
         }
 
         private DeviceConnectionOptions BuildOptions()
         {
+            var timeout = TimeSpan.FromSeconds((double)_timeoutNumeric.Value);
+            var handshake = SelectedBrand == DeviceBrand.Omnia ? HandshakeMode.AckNak : HandshakeMode.None;
+
+            if (SelectedTransport == TransportKind.Ethernet)
+            {
+                if (string.IsNullOrWhiteSpace(_hostText.Text))
+                {
+                    throw new InvalidOperationException("Cihazın IP adresi veya host adı girilmeli.");
+                }
+
+                return new TcpConnectionOptions
+                {
+                    Host = _hostText.Text.Trim(),
+                    Port = (int)_tcpPortNumeric.Value,
+                    Timeout = timeout,
+                    ConnectTimeout = timeout,
+                    Handshake = handshake
+                };
+            }
+
             if (string.IsNullOrWhiteSpace(_portCombo.Text))
             {
                 throw new InvalidOperationException("Bir seri port seçilmeli.");
@@ -169,16 +231,29 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
                 throw new InvalidOperationException("Geçerli bir baud hızı girilmeli.");
             }
 
-            return new DeviceConnectionOptions
+            return new SerialConnectionOptions
             {
                 PortName = _portCombo.Text.Trim(),
                 BaudRate = baudRate,
                 DataBits = (int)_dataBitsNumeric.Value,
                 Parity = (Parity)_parityCombo.SelectedItem,
                 StopBits = (StopBits)_stopBitsCombo.SelectedItem,
-                Timeout = TimeSpan.FromSeconds((double)_timeoutNumeric.Value),
-                Handshake = SelectedBrand == DeviceBrand.Omnia ? HandshakeMode.AckNak : HandshakeMode.None
+                Timeout = timeout,
+                Handshake = handshake
             };
+        }
+
+        private static string DescribeTarget(DeviceConnectionOptions options)
+        {
+            switch (options)
+            {
+                case TcpConnectionOptions tcp:
+                    return $"{tcp.Host}:{tcp.Port}";
+                case SerialConnectionOptions serial:
+                    return $"{serial.PortName} {serial.BaudRate}/{serial.DataBits}/{serial.Parity}/{serial.StopBits}";
+                default:
+                    return options.GetType().Name;
+            }
         }
 
         private async Task ConnectAsync()
@@ -189,15 +264,18 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
                 var brand = SelectedBrand;
 
                 AppendLog(LogKind.Operation,
-                    $"▶ Bağlanılıyor: {brand} @ {options.PortName} {options.BaudRate}/{options.DataBits}/" +
-                    $"{options.Parity}/{options.StopBits}, zaman aşımı {options.Timeout.TotalSeconds:0}s");
+                    $"▶ Bağlanılıyor: {brand} @ {DescribeTarget(options)}, " +
+                    $"zaman aşımı {options.Timeout.TotalSeconds:0}s");
 
-                _transport = new LoggingTransport(new SerialPortTransport(options), OnTraffic);
+                // Transport'u fabrika üzerinden kurup log sarmalayıcısına alıyoruz: adaptör
+                // hazır bir ITransport aldığında kendisi transport kurmaz, böylece ham trafik
+                // izlenebilir ve ham komut gönderilebilir.
+                _transport = new LoggingTransport(TransportFactory.Create(options), OnTraffic);
                 _adapter = CreateAdapter(brand, _transport);
 
                 await _adapter.ConnectAsync(options);
 
-                SetConnectedState(true, $"● Bağlı — {brand} @ {options.PortName}");
+                SetConnectedState(true, $"● Bağlı — {brand} @ {DescribeTarget(options)}");
                 AppendLog(LogKind.Success, "✓ Bağlantı kuruldu.");
             }
             catch (Exception ex)
@@ -423,13 +501,11 @@ namespace Electrical_Test_Device_Communication_Dll.TestHarness
             _commandGroup.Enabled = connected;
 
             _brandCombo.Enabled = !connected;
-            _portCombo.Enabled = !connected;
-            _refreshPortsButton.Enabled = !connected;
-            _baudCombo.Enabled = !connected;
-            _dataBitsNumeric.Enabled = !connected;
-            _parityCombo.Enabled = !connected;
-            _stopBitsCombo.Enabled = !connected;
+            _transportCombo.Enabled = !connected;
             _timeoutNumeric.Enabled = !connected;
+
+            _serialPanel.Enabled = !connected && SelectedTransport == TransportKind.Seri;
+            _ethernetPanel.Enabled = !connected && SelectedTransport == TransportKind.Ethernet;
 
             _statusLabel.Text = statusText;
             _statusLabel.ForeColor = connected ? Color.ForestGreen : Color.Firebrick;

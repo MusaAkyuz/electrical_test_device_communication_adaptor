@@ -128,6 +128,15 @@ public class DeviceConnectionOptions
 }
 ```
 
+> **Güncelleme (feature/multi-transport):** Yukarıdaki tek sınıf tasarımı, RS232 +
+> Ethernet desteği eklenirken taşıma katmanına özel iki alt sınıfa bölündü:
+> `DeviceConnectionOptions` artık soyut taban (`Timeout`, `Handshake`); somut tipler
+> `SerialConnectionOptions` (`PortName`, `BaudRate`, `DataBits`, `Parity`, `StopBits`)
+> ve `TcpConnectionOptions` (`Host`, `Port` — varsayılan 10001, `ConnectTimeout`).
+> `Transport/TransportFactory.cs`, verilen options tipine göre `SerialPortTransport`
+> veya `TcpTransport` üretir; adaptörler (`AinuoAdapter`/`OmniaAdapter`) hangi taşıma
+> katmanının kullanıldığını bilmez. Detaylar için bkz. Bölüm 9'daki Ethernet notu.
+
 ### 3.4. Fabrika: `DeviceAdapterFactory`
 
 ```csharp
@@ -187,6 +196,21 @@ gibi) verilerek parse mantığı cihaz bağlamadan doğrulanır.
   doğrulama/health-check için kullanılabilir.
 - Format: `{step, test_type, status, meter1, meter2, meter3}` — birim yazılmaz, sadece
   sayısal değer (örn. akım her zaman µA cinsinden döner).
+
+### 4.3. Saha Doğrulama Durumu
+
+| Cihaz | RS232 | Ethernet |
+|---|---|---|
+| AİNUO AN16 | Kayıt yok — sonuç bu tabloya işlenmeli | **Denendi, çalışmıyor** — `AinuoAdapter.ConnectAsync` `TcpConnectionOptions` verilirse `NotSupportedException` fırlatır |
+| OMNIA / OMNIA II | **YAPILACAK:** saha testi yapılmadı | **YAPILACAK:** saha testi yapılmadı |
+
+> **TODO (OMNIA):** OMNIA adaptörü şu ana kadar yalnızca `FakeTransport` ile, kılavuzdaki
+> örnek yanıtlara karşı test edildi; gerçek cihazla ne RS232 ne Ethernet üzerinden
+> doğrulandı. Her iki bağlantı tipi de TestHarness ile sahada denenmeli:
+> bağlan → `*IDN?` → `ST?` → `RD n?` (tüm adımlar) → `TEST`/`RESET`.
+> RS232 için kontrol listesi: null-modem/düz kablo, 9600/8/1/parity yok,
+> `HandshakeMode.AckNak`, Ethernet kartı (Opsiyon 09) takılıyken RS232 arayüzünün
+> hâlâ aktif olup olmadığı. Sonuçlar bu tabloya işlenmeli.
 
 ---
 
@@ -313,7 +337,25 @@ DeviceAdapter.Tests/                   (xUnit veya NUnit, multi-target: net472;n
   ölçeğinde gereksiz karmaşıklık olarak değerlendirildi, yapılmayacak.
 - RS485 çoklu cihaz adresleme senaryosu — şu an gerekmiyor, ileride ihtiyaç olursa
   `DeviceConnectionOptions`'a `Rs485Address` alanı eklenerek genişletilebilir.
-- GPIB/Ethernet arayüzleri — şu an sadece RS232 hedefleniyor. ama ileride eklenebilir.
+- GPIB arayüzü — henüz hedeflenmiyor, ama ileride `ITransport` implementasyonu olarak
+  eklenebilir.
+- ~~Ethernet arayüzü~~ — **eklendi** (`feature/multi-transport`). OMNIA/OMNIA II'de
+  Ethernet Card opsiyonu (Opsiyon 09) takılıysa desteklenir; kılavuz "The Ethernet
+  interface provides all of the function control of the standard RS-232 interface"
+  diyor, yani komut seti ve ACK/NAK handshake birebir aynı, sadece taşıma katmanı
+  (`TcpTransport`) değişiyor — adaptörde hiçbir değişiklik gerekmedi. Kaynak port
+  10001. **AN16'da ise LAN üzerinden komut protokolü kılavuzda tanımlı DEĞİL**
+  (haberleşme portu teknik özellik tablosunda "RS232, opsiyonel RS485/GPIB" olarak
+  geçer; arka paneldeki LAN konnektörünün kılavuzdaki tek belgelenmiş işlevi MES
+  entegrasyonudur). **Sahada denendi, ÇALIŞMIYOR:** cihazın "TCP" menüsünde tek alan
+  seti "TCP Server IP Address" / "TCP Server Port" — bu isimlendirme (kendi IP'si değil,
+  bağlanılacak bir sunucunun adresi istenmesi) cihazın bu ekranda TCP **client** olarak
+  davrandığını, gelen bağlantı kabul eden bir server AÇMADIĞINI gösteriyor (OMNIA'nın
+  "Device IP Address" alanıyla tam tersi bir isimlendirme). Doğrulama: cihaza ping dahi
+  atılamadı, ağ üzerinde bulunamadı. Sonuç: **AN16 için `TcpTransport` kullanılamaz,
+  RS232 tek yoldur.** `TcpConnectionOptions`/`TransportFactory` OMNIA'ya özel kalmalı;
+  `AinuoAdapter` TCP ayarını reddeder. OMNIA Ethernet'i de henüz sahada doğrulanmadı
+  (bkz. Bölüm 4.3).
 - Üçüncü bir marka (örn. Chroma, Kikusui) — mimari buna açık bırakıldı
   (yeni `IDeviceAdapter` implementasyonu eklemek yeterli), ancak şu an geliştirme
   kapsamında değil.

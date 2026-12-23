@@ -14,6 +14,10 @@ namespace Electrical_Test_Device_Communication_Dll.Models
         public double MeasuredValue { get; set; }
         public string Unit { get; set; }
         public double? OutputValue { get; set; }
+
+        /// <summary>OutputValue'nun cihazın verdiği birimi (örn. "kV", "A"); bilinmiyorsa null.</summary>
+        public string OutputUnit { get; set; }
+
         public TimeSpan? ElapsedTime { get; set; }
 
         /// <summary>
